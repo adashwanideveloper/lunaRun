@@ -48,21 +48,8 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() {
-    // Unit tests that use Tauri's mock runtime need the Common Controls v6 manifest on Windows, or the
-    // test executable cannot start. `-tests` limits this to test binaries: the app itself already gets
-    // a manifest from tauri-build, and two would conflict.
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
-        && let Ok(dir) = std::env::var("CARGO_MANIFEST_DIR")
-    {
-        let manifest = std::path::Path::new(&dir).join("windows-test-manifest.xml");
-        println!("cargo:rerun-if-changed=windows-test-manifest.xml");
-        println!("cargo:rustc-link-arg-tests=/MANIFEST:EMBED");
-        println!(
-            "cargo:rustc-link-arg-tests=/MANIFESTINPUT:{}",
-            manifest.display()
-        );
-    }
-
+    // Since tauri-build 2.8 the Windows manifest (Common Controls v6, without which a Tauri test executable
+    // cannot start) goes into every target, tests included: adding our own would be a duplicate resource.
     let attributes = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS));
     if let Err(err) = tauri_build::try_build(attributes) {
