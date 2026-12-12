@@ -1027,6 +1027,7 @@ export const en = {
       installed: "Installed ({{version}})",
       install: "Install {{count}} runtimes",
       installOne: "Install 1 runtime",
+      checking: "Checking for newer versions…",
       installing: "Installing",
       done: "Installed",
       failed: "Could not install",

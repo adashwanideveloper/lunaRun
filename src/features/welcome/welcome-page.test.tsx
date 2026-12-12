@@ -9,7 +9,7 @@ import { ThemeProvider } from "@/app/theme-provider";
 import { ToastProvider } from "@/components/toast";
 import { pickFolder } from "@/lib/native";
 import { createQueryClient } from "@/lib/query-client";
-import { backendError, callsTo, resetBackend, respondTo } from "@/test/backend";
+import { backendError, emitEvent, callsTo, resetBackend, respondTo } from "@/test/backend";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
@@ -29,6 +29,7 @@ function view(extra: Partial<OnboardingView> = {}): OnboardingView {
     homeSource: "default",
     canChooseHome: true,
     checks: { vcRedist: "ok", freeBytes: 40 * GB, enoughSpace: true },
+    checkingVersions: false,
     pack: {
       items: [
         { runtime: "php", version: "8.6.0", line: "8.6", size: 36 * MB, installedVersion: null },
@@ -354,6 +355,35 @@ describe("the first-run wizard", () => {
       await waitFor(() => {
         expect(router.state.location.pathname).toBe("/");
       });
+    });
+
+    it("waits for a newer version list, then installs what that list names", async () => {
+      // The app fetches a fresher list just after it starts: the pack on screen may name a version it dropped.
+      let fetching = true;
+      const stale = view().pack;
+      const fresh = {
+        ...stale,
+        items: stale.items.map((item) =>
+          item.runtime === "composer" ? { ...item, version: "2.11.4" } : item,
+        ),
+      };
+      backend({
+        onboarding_get: () => view({ checkingVersions: fetching, pack: fetching ? stale : fresh }),
+      });
+      const user = await openPack();
+      expect(screen.getByRole("button", { name: "Checking for newer versions…" })).toBeDisabled();
+
+      fetching = false;
+      emitEvent("registry:updated", {});
+      await user.click(await screen.findByRole("button", { name: "Install 4 runtimes" }));
+      await waitFor(() => {
+        expect(callsTo("runtime_install")).toContainEqual([
+          { runtime: "composer", version: "2.11.4" },
+        ]);
+      });
+      expect(callsTo("runtime_install")).not.toContainEqual([
+        { runtime: "composer", version: "2.11.3" },
+      ]);
     });
 
     it("names what has no download for this computer", async () => {

@@ -8,8 +8,9 @@
 //!   which [`crate::paths::LunaHome::resolve`] reads after the `LUNA_HOME` environment variable and before the default.
 //!   A folder is accepted when it does not exist, is empty, or already is a lunaRun data folder; anything else could mix
 //!   lunaRun's files with the user's own.
-//! - **The starter pack** is four ordinary installs: the newest supported PHP, the newest Composer, the newest Node.js
-//!   LTS and MySQL of the line project detection suggests (8.4), each the newest patch available for this computer.
+//! - **The starter pack** is five ordinary installs: the newest supported PHP, **Caddy** (the web server: without it
+//!   no project can start), the newest Composer, the newest Node.js LTS and MySQL of the line project detection suggests
+//!   (8.4), each the newest patch available for this computer.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -338,8 +339,9 @@ pub fn starter_pack(
     data: &DetectionData,
 ) -> StarterPack {
     let lts = data.lts_majors();
-    let wanted: [(&str, Fits); 4] = [
+    let wanted: [(&str, Fits); 5] = [
         ("php", Box::new(|_| true)),
+        ("caddy", Box::new(|_| true)),
         ("composer", Box::new(|_| true)),
         (
             "node",
@@ -415,6 +417,8 @@ pub struct OnboardingView {
     pub can_choose_home: bool,
     pub checks: SystemChecks,
     pub pack: StarterPack,
+    /// A newer version list is being fetched: the pack may still change, so nothing is installed from it yet.
+    pub checking_versions: bool,
 }
 
 /// Put the wizard's answer together. The system is asked through `vc_redist` and `free_space`, so this is tested anywhere.
@@ -454,6 +458,7 @@ pub fn overview(
         can_choose_home: show && home_source != HomeSource::Env,
         checks,
         pack,
+        checking_versions: false,
     })
 }
 

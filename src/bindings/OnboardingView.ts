@@ -14,4 +14,8 @@ show: boolean, home: string, homeSource: HomeSource,
 /**
  * Another data folder can be chosen now (first run, and not set by the environment).
  */
-canChooseHome: boolean, checks: SystemChecks, pack: StarterPack, };
+canChooseHome: boolean, checks: SystemChecks, pack: StarterPack, 
+/**
+ * A newer version list is being fetched: the pack may still change, so nothing is installed from it yet.
+ */
+checkingVersions: boolean, };

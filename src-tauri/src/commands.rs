@@ -479,11 +479,10 @@ pub async fn onboarding_get(
     blocking(move || {
         let today = CalDate::today()
             .ok_or_else(|| LunaError::internal("the system clock does not give a usable date"))?;
-        let catalog = registry
-            .available(Os::current(), Arch::current(), today)
-            .runtimes;
+        let available = registry.available(Os::current(), Arch::current(), today);
+        let catalog = available.runtimes;
         let installed = list_installed(&home)?;
-        onboarding::overview(
+        let mut view = onboarding::overview(
             &home,
             Os::current(),
             &catalog,
@@ -496,7 +495,9 @@ pub async fn onboarding_get(
                 )
             },
             onboarding::free_space,
-        )
+        )?;
+        view.checking_versions = available.registry.refreshing;
+        Ok(view)
     })
     .await
 }

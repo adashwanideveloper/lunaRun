@@ -589,10 +589,12 @@ export function WelcomePage() {
                 {t("welcome.next")}
               </Button>
             ) : !started && toInstall.length > 0 ? (
-              <Button onClick={startInstalls}>
-                {toInstall.length === 1
-                  ? t("welcome.pack.installOne")
-                  : t("welcome.pack.install", { count: toInstall.length })}
+              <Button onClick={startInstalls} disabled={view.checkingVersions}>
+                {view.checkingVersions
+                  ? t("welcome.pack.checking")
+                  : toInstall.length === 1
+                    ? t("welcome.pack.installOne")
+                    : t("welcome.pack.install", { count: toInstall.length })}
               </Button>
             ) : (
               <div className="flex flex-col items-end gap-1">

@@ -176,7 +176,7 @@ Full rules: [PROJECT-DETECTION.md](PROJECT-DETECTION.md).
 | FR-AP-03 | Settings: LUNA_HOME location (on first run only, moving later is Phase 3), default versions per runtime, port ranges, theme (light/dark/system), launch at login, registry URL (advanced). | 1 |
 | FR-AP-04 | **Diagnostics** page: OS, arch, LUNA_HOME, free disk, port check results, VC++ redist status, recent errors; "Copy report" button for bug reports (no secrets). | 1 |
 | FR-AP-05 | In-app auto-update via signed update manifests on GitHub Releases. | 2 |
-| FR-AP-06 | First-run wizard: pick LUNA_HOME, check prerequisites, offer a "Laravel starter pack" (latest PHP + Composer + Node LTS + MySQL LTS). | 1 |
+| FR-AP-06 | First-run wizard: pick LUNA_HOME, check prerequisites, offer a "Laravel starter pack" (latest PHP + Caddy + Composer + Node LTS + MySQL LTS; without the web server no project can start). | 1 |
 | FR-AP-07 | UI language: English. Strings go through an i18n layer from day one so translations can be added. | 1 |
 
 ## 8. Non-functional requirements

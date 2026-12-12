@@ -41,7 +41,7 @@ fn first(catalog: &[RuntimeCatalog], runtime: &str, fits: impl Fn(&str) -> bool)
 }
 
 #[test]
-fn the_pack_is_the_newest_supported_php_composer_node_lts_and_mysql_8_4() {
+fn the_pack_is_the_newest_supported_php_caddy_composer_node_lts_and_mysql_8_4() {
     let data = DetectionData::bundled().unwrap();
     let lts = data.lts_majors();
     let catalog = catalog(Os::Windows, Arch::X86_64);
@@ -49,7 +49,15 @@ fn the_pack_is_the_newest_supported_php_composer_node_lts_and_mysql_8_4() {
     let pack = starter_pack(&catalog, &[], &data);
 
     let runtimes: Vec<&str> = pack.items.iter().map(|i| i.runtime.as_str()).collect();
-    assert_eq!(runtimes, ["php", "composer", "node", "mysql"]);
+    assert_eq!(runtimes, ["php", "caddy", "composer", "node", "mysql"]);
+    // Without the web server a project cannot start, so the pack must bring it.
+    assert_eq!(
+        pack.items
+            .iter()
+            .find(|i| i.runtime == "caddy")
+            .map(|i| i.version.clone()),
+        first(&catalog, "caddy", |_| true)
+    );
     assert!(pack.unavailable.is_empty(), "{:?}", pack.unavailable);
     let version = |runtime: &str| {
         pack.items
