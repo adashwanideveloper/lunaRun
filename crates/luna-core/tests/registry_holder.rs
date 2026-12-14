@@ -6,7 +6,6 @@
 
 mod support;
 
-use std::net::TcpListener;
 use std::time::Duration;
 
 use luna_core::diagnostics::{Arch, Os};
@@ -33,11 +32,10 @@ fn tiny_registry() -> String {
         .to_owned()
 }
 
+/// An address on which nothing listens, so connecting fails at once: port 1. (Taking a free port and releasing it is not
+/// the same: a server another test starts in parallel can be given that very port, and then the address answers.)
 fn dead_url() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/registry.json", listener.local_addr().unwrap());
-    drop(listener);
-    url
+    "http://127.0.0.1:1/registry.json".to_owned()
 }
 
 fn today() -> CalDate {

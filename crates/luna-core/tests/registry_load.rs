@@ -8,7 +8,6 @@ mod support;
 
 use std::fs;
 use std::io::Write;
-use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
 use luna_core::download::{DownloadOptions, Downloader};
@@ -70,12 +69,10 @@ impl Switchable {
     }
 }
 
-/// An address on which nothing listens, so connecting fails at once.
+/// An address on which nothing listens, so connecting fails at once: port 1. (Taking a free port and releasing it is not
+/// the same: a server another test starts in parallel can be given that very port, and then the address answers.)
 fn dead_url() -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/registry.json", listener.local_addr().unwrap());
-    drop(listener);
-    url
+    "http://127.0.0.1:1/registry.json".to_owned()
 }
 
 async fn load(home: &LunaHome, location: &str) -> LoadedRegistry {
