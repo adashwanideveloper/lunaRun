@@ -31,6 +31,12 @@ Run of 2026-12-14 (release build, PHP 8.5.13, Caddy 2.11.9, Composer 2.11.4, Nod
 | XAMPP's processes on 80 and 3306 are the same ones afterwards | pass |
 | Window closed: the app stays in the tray | pass |
 
+**Where the time goes (profiled 2026-12-14, downloads already cached, 260 s in all):** resolving, downloading and
+unpacking 32 s; **Composer's class scan (`dump-autoload -o`) 215 s**; scripts and migrations 14 s. The same scan run again
+on the same 7,822 files took **11 s with lunaRun's PHP and 8 s with XAMPP's**, so the cost is the first read of newly
+written files with Windows Defender's real-time protection on, not lunaRun's PHP or its settings. lunaRun cannot change
+that without administrator rights (an antivirus exclusion), which it does not ask for (NFR-03).
+
 **Footprint (NFR-01, NFR-02), Windows:** installers 3.7 MB (`.exe`) and 5.0 MB (`.msi`), limit 20 MB. Idle memory with the
 window closed, services stopped: **85 to 88 MB** private working set, the figure Task Manager shows (limit 150 MB; committed
 memory is about 190 MB). Window usable 1.4 s after start (limit 2 s); 2.2 s on the very first start, which also creates the
