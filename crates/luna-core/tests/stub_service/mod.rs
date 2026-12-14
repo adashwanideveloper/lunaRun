@@ -70,6 +70,16 @@ pub fn serve(
         }
         None => 1,
     };
+    // The first N launches leave at once, before listening: a start that fails and then works.
+    if let Some(first) = env("LUNA_STUB_FAIL_FIRST").and_then(|n| n.parse::<u64>().ok())
+        && launch <= first
+    {
+        std::process::exit(
+            env("LUNA_STUB_FAIL_CODE")
+                .and_then(|c| c.parse().ok())
+                .unwrap_or(2),
+        );
+    }
     // From this launch on, leave at once, before listening: a start that fails.
     if let Some(from) = env("LUNA_STUB_FAIL_FROM").and_then(|n| n.parse::<u64>().ok())
         && launch >= from

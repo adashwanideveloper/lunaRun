@@ -119,7 +119,8 @@ step, then stop. Before committing, update this file (it lands in the same commi
 
 | Commit | What |
 |---|---|
-| this commit | **Fix (found by the end-to-end run): a new Laravel 12 app answered HTTP 500 (D-049).** The pack installed PHP 8.6.0, which Laravel 12 and 13 do not support. The pack and detection now follow `data/laravel-php.json`; a version chosen by hand or pinned stands. |
+| this commit | **Fix: a PHP worker once crashed (`0xC0000005`) while starting beside another PHP version (D-049).** Cause unknown (17 further starts worked, Windows recorded nothing): the supervisor now launches a second time, once, after a Windows crash code at start. |
+| `6991710` | **Fix (found by the end-to-end run): a new Laravel 12 app answered HTTP 500 (D-049).** The pack installed PHP 8.6.0, which Laravel 12 and 13 do not support. The pack and detection now follow `data/laravel-php.json`; a version chosen by hand or pinned stands. |
 | `91987df` | **Fix: a flaky test failed CI on Linux.** The "dead" address was a free port taken and released, which a server of a parallel test could then be given. It is port 1 now. |
 | this commit | **Fix (found by M1.9's end-to-end run): a fresh install could not reach a running project (D-048).** The starter pack had no web server (now **Caddy** is in it), and the wizard installed from the version list built into the app while a newer one was downloading, so an install failed with `the registry has no composer 2.11.3` (now `checkingVersions`: the button waits and the pack is read again). |
 | `24f0274` | **Fix: `main` was red after the dependency pull requests (#31, #33, #34, #40, #41) were merged.** `tauri-build` 2.8 now embeds the Windows manifest into every target, so our test-only manifest made the Windows test link fail (`CVT1100: duplicate resource`). `build.rs` adds none now and `windows-test-manifest.xml` is gone; all desktop-crate tests link and pass. |

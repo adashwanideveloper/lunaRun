@@ -256,6 +256,43 @@ async fn a_process_that_exits_before_it_is_ready_is_an_error_not_a_restart_loop(
     );
 }
 
+/// PHP on Windows was seen to crash (access violation) once while starting: a crash is tried once more, only once.
+#[cfg(windows)]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_that_crashes_is_tried_once_more() {
+    const ACCESS_VIOLATION: &str = "-1073741819";
+    let (supervisor, events) = supervisor();
+    let dir = scratch("crash-once");
+    let run = |id: &str, crashes: &str| {
+        let counter = dir.join(id);
+        let spec = serving(
+            id,
+            free_port(),
+            &[
+                ("LUNA_STUB_COUNTER", counter.to_str().unwrap()),
+                ("LUNA_STUB_FAIL_FIRST", crashes),
+                ("LUNA_STUB_FAIL_CODE", ACCESS_VIOLATION),
+            ],
+        );
+        supervisor.start(spec).unwrap();
+        counter
+    };
+
+    let counter = run("crashes-once", "1");
+    let status = settled(&supervisor, "crashes-once").await;
+    assert_eq!(status.state, Running, "{:?}", status.error);
+    assert_eq!(status.restarts, 0, "not counted as a restart");
+    assert_eq!(launches(&counter), 2);
+    assert_eq!(states(&events, "crashes-once"), [Starting, Running]);
+    supervisor.stop("crashes-once").await.unwrap();
+
+    let counter = run("crashes-twice", "2");
+    let status = settled(&supervisor, "crashes-twice").await;
+    assert_eq!(status.state, Error);
+    assert_eq!(status.exit_code, Some(-1_073_741_819));
+    assert_eq!(launches(&counter), 2, "one more try, not a loop");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_program_that_cannot_be_launched_is_an_error() {
     let (supervisor, _events) = supervisor();

@@ -657,6 +657,12 @@ fn exit_code(status: std::io::Result<std::process::ExitStatus>) -> Option<i32> {
     status.ok().and_then(|status| status.code())
 }
 
+/// A Windows crash (an NTSTATUS such as `0xC0000005`, an access violation) rather than a program deciding to fail.
+/// PHP's FastCGI program was seen to do this once while starting beside another PHP version.
+fn is_crash(code: Option<i32>) -> bool {
+    cfg!(windows) && code.is_some_and(|code| code < 0)
+}
+
 fn now_unix() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -754,6 +760,8 @@ async fn lifecycle(
     // The first launch is what someone asked for. Every launch after a crash is automatic, and a failure of an
     // automatic launch is one more crash, while a failure of the asked-for launch is an `Error`.
     let mut automatic = false;
+    // A start that crashes is tried once more; any other failed start would only fail the same way again.
+    let mut retried = false;
 
     loop {
         let mut live = if let Some(pid) = adopted.take() {
@@ -803,6 +811,11 @@ async fn lifecycle(
                 Launch::Ready => None,
                 Launch::Exited(code) => {
                     process_ended(inner, pump, id, pid, &exit_note(code)).await;
+                    if !automatic && !retried && is_crash(code) && !stop.is_cancelled() {
+                        logs::note(&inner.home, id, "crashed while starting, trying once more");
+                        retried = true;
+                        continue;
+                    }
                     let what = code.map_or_else(
                         || format!("{id} was ended before it was ready"),
                         |code| format!("{id} exited with code {code} before it was ready"),
