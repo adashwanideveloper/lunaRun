@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#download">Download</a> ·
+  <a href="#getting-started">Getting started</a> ·
   <a href="#why-lunarun">Why lunaRun</a> ·
   <a href="#documentation">Documentation</a> ·
   <a href="#development">Development</a>
@@ -41,32 +42,67 @@ automatically by GitHub Actions from a version tag.
 All versions and their change notes are on the [Releases page](https://github.com/userAshwani/lunaRun/releases).
 
 <details>
-<summary><strong>First-run notes: the installers are not code-signed yet</strong></summary>
+<summary><strong>The installers are not code-signed yet: what your computer will say</strong></summary>
 
-- **Windows:** the installer is per-user and needs no administrator rights. SmartScreen may say "Windows protected
+- **Windows:** the `.exe` installer is per user and needs no administrator rights. SmartScreen may say "Windows protected
   your PC": choose **More info**, then **Run anyway**.
-- **macOS:** Gatekeeper blocks unsigned apps. Right-click the app and choose **Open**, or run
-  `xattr -dr com.apple.quarantine /Applications/lunaRun.app` once.
+- **macOS:** Gatekeeper blocks unsigned apps. Try to open it once, then go to **System Settings → Privacy & Security**
+  and choose **Open Anyway**; or run `xattr -dr com.apple.quarantine /Applications/lunaRun.app` once.
 - **Linux:** make the AppImage executable first: `chmod +x lunaRun-linux-x64.AppImage`.
 
 </details>
 
-> **Status: pre-alpha.** The app runs and shows system diagnostics, but installing runtimes, running services and
-> project detection are still being built. See the [roadmap](docs/ROADMAP.md) for what exists today.
+> **Status: pre-release.** Everything described below is built and in `main`; it is being tested before `v0.1.0`. Until that
+> release is published, the download links serve `v0.0.2`, an early shell without these features.
+
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="The Dashboard: projects with Start and Stop, running services and problems" width="860">
+</p>
+<p align="center">
+  <img src="docs/screenshots/project.png" alt="A project: run it, open it, and see what it needs and whether it is installed" width="860">
+</p>
+<p align="center"><sub>Screens with sample data.</sub></p>
+
+## Getting started
+
+1. **Install** lunaRun and open it. The first-run wizard shows where it will keep its files (you can choose another folder
+   now) and checks what your computer has.
+2. **Install the Laravel starter pack**: the newest PHP, the Caddy web server, Composer, Node.js LTS and MySQL 8.4. They
+   are downloaded from their official sources, checked against a SHA-256, and kept side by side with any version you add later.
+3. **Add your project folder** on the Projects page (or drop it on the window). lunaRun reads it, says which versions it
+   needs and offers to install what is missing.
+4. Press **Start**, then **Open in browser**. The address looks like `http://127.0.0.1:8101`.
+
+**Starting a new app instead?** Add an empty folder as a project, press **Open terminal** (a shell with lunaRun's `php`,
+`composer` and `node` first on the `PATH`), run `composer create-project laravel/laravel .`, then press **Re-scan**.
 
 ## Why lunaRun?
 
 Classic stacks (XAMPP, WAMP, MAMP) give you **one** PHP and **one** MySQL. Real life is different:
-one client is still on Laravel 9 / PHP 8.1, a new project is on Laravel 13 / PHP 8.4, and an old
-WordPress site needs MySQL 5.7.
+one client is still on an old Laravel and PHP 8.1, a new project is on PHP 8.4, and an old WordPress site needs an
+older MySQL.
 
-lunaRun lets you:
+- **Many versions side by side** of PHP, Node.js, Composer, MySQL, MariaDB and Caddy.
+- **At the same time:** one project on PHP 8.3 and another on PHP 8.5, both running.
+- **Project-aware:** it reads `composer.json`, `composer.lock`, `package.json`, `.nvmrc` and `.env`, and runs the project
+  with what it needs. When your `.env` expects a database port another program holds, it offers the one-line fix (with a
+  preview and a backup).
+- **Lives next to XAMPP:** it uses its own ports, never stops other programs, and says by name who holds a port.
+- **Stays out of the way:** closing the window leaves it in the tray with your sites running.
+- **Private:** no account, no telemetry. Bug reports are copied by you, with your user name and secrets removed.
 
-- **Install many versions** of each runtime (PHP 7.4 → 8.5, MySQL 8.0 / 8.4 / 9.x, MariaDB, Node LTS lines…) and keep them all.
-- **Run them at the same time** — PHP 8.1 for one site and PHP 8.4 for another, simultaneously.
-- **Point it at a project folder** — it reads `composer.json`, `composer.lock`, `package.json`,
-  `.nvmrc`, `.env` and recommends (or downloads) the versions that project needs.
-- **One click** to start the project's site, database and open a terminal with the right `php`, `composer` and `node` on the `PATH`.
+## Your files
+
+Everything lunaRun installs or creates (runtimes, databases, settings, logs) is in one folder:
+`%LOCALAPPDATA%\lunaRun` on Windows, `~/Library/Application Support/lunaRun` on macOS, `~/.local/share/lunarun` on Linux.
+It never writes into your project folders except when you confirm a fix. **Uninstalling the app keeps that folder**, so
+your databases survive; delete it yourself if you want everything gone.
+
+## Not yet
+
+`.test` domains and HTTPS, a command-line tool, automatic updates, PostgreSQL and Redis. PHP on macOS and Linux comes from
+static builds without the `intl`, `opcache` and `sodium` extensions. macOS and Linux builds pass the automated tests but
+have had less hands-on use than Windows. See the [roadmap](docs/ROADMAP.md).
 
 ## Platforms
 
@@ -88,6 +124,7 @@ lunaRun lets you:
 | [docs/BUILD-AND-RELEASE.md](docs/BUILD-AND-RELEASE.md) | CI, release pipeline, signing, auto-update |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phased task list |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture decision log |
+| [docs/TEST-MATRIX.md](docs/TEST-MATRIX.md) | What has been tried on real machines |
 | [docs/REPO-SETUP.md](docs/REPO-SETUP.md) | Maintainer guide: GitHub setup |
 
 ## Development

@@ -118,11 +118,11 @@ Goal: an empty app that builds, tests and **releases installers for all 3 OSes f
 
 ### M1.9 MVP hardening → `v0.1.0`
 - [ ] Manual test matrix: fresh Windows 11 VM, macOS arm64, macOS x64 (if available), Ubuntu 22.04
-- [ ] PRD §11 scenario: installer → Laravel 12 app in browser in < 5 min
-- [ ] Two projects on different PHP versions running at the same time
-- [ ] Coexistence test: XAMPP installed and running on the same Windows machine → clean conflict messages
-- [ ] Footprint check (NFR-01/02)
-- [ ] README: install instructions + unsigned-app workarounds + screenshots
+- [ ] PRD §11 scenario: installer → Laravel 12 app in browser in < 5 min (works end to end; 327 s on the development PC, 266 s of it Composer; time it on a clean machine, `docs/TEST-MATRIX.md`)
+- [x] Two projects on different PHP versions running at the same time (8.5 and 8.3, `scripts/ui-check/real-scenario.mjs`)
+- [x] Coexistence test: XAMPP installed and running on the same Windows machine → clean conflict messages
+- [x] Footprint check (NFR-01/02) (Windows only: 3.7 MB installer, 85 MB idle, 1.4 s start)
+- [x] README: install instructions + unsigned-app workarounds + screenshots
 
 ---
 
