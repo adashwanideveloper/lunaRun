@@ -339,8 +339,16 @@ pub fn starter_pack(
     data: &DetectionData,
 ) -> StarterPack {
     let lts = data.lts_majors();
+    // The newest PHP the current Laravel supports: a brand-new PHP can make Laravel answer with an error page.
+    let laravel = data.laravel_php(None).cloned();
     let wanted: [(&str, Fits); 5] = [
-        ("php", Box::new(|_| true)),
+        (
+            "php",
+            Box::new(move |v| {
+                RuntimeVersion::parse(&v.version)
+                    .is_some_and(|r| laravel.as_ref().is_none_or(|req| req.matches(&r)))
+            }),
+        ),
         ("caddy", Box::new(|_| true)),
         ("composer", Box::new(|_| true)),
         (

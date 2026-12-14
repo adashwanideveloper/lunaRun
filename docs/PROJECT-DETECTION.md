@@ -155,10 +155,11 @@ For each runtime with a requirement:
 1. `candidates_installed` = installed versions that satisfy the constraint (stable channel only, unless the constraint explicitly allows pre-releases).
 2. `candidates_available` = registry versions for this OS/arch that satisfy it.
 3. If `preferred` is set (pin or `config.platform.php`): restrict both lists to that line (or exact version) when possible.
-4. **Recommended** = the highest version in `candidates_installed`; if empty, the highest in `candidates_available`, flagged `needs_install`.
+4. **A Laravel project** (unless the version was chosen by hand or pinned): restrict both lists to the PHP its Laravel supports (`data/laravel-php.json`; a newer Laravel than the table is not restricted), when anything there fits. `^8.2` allows an 8.6 that Laravel 12 answers with an error page (D-049).
+5. **Recommended** = the highest version in `candidates_installed`; if empty, the highest in `candidates_available`, flagged `needs_install`.
    - Tie-break: prefer non-EOL lines, then the user's default line from settings.
-5. Binding suggestion: `mode = line` (e.g. `8.3`) unless the source was an exact pin.
-6. Nothing satisfies it on this platform → `NO_COMPATIBLE_VERSION`, with an explanation (e.g. "PHP 7.4 is not available on macOS in lunaRun v1").
+6. Binding suggestion: `mode = line` (e.g. `8.3`) unless the source was an exact pin.
+7. Nothing satisfies it on this platform → `NO_COMPATIBLE_VERSION`, with an explanation (e.g. "PHP 7.4 is not available on macOS in lunaRun v1").
 
 The UI shows the result as a checklist with one-click fixes (`project_apply_fix`):
 `✓ PHP 8.3.14 installed — matches ^8.2 (composer.json) ∩ >=8.2 (laravel/framework 12.3)`,

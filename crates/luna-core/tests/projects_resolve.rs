@@ -620,3 +620,41 @@ fn extensions_are_judged_by_the_php_of_this_system() {
         ("opcache", true)
     );
 }
+
+#[test]
+fn a_laravel_project_is_not_given_a_php_newer_than_its_laravel_supports() {
+    // Laravel 12 supports up to PHP 8.5; its composer.json says `^8.2`, which an 8.6 satisfies too.
+    let laravel = report(&[
+        ("artisan", ""),
+        (
+            "composer.json",
+            r#"{"require":{"php":"^8.2","laravel/framework":"^12.0"}}"#,
+        ),
+        (
+            "composer.lock",
+            r#"{"packages":[{"name":"laravel/framework","version":"v12.4.0"}]}"#,
+        ),
+    ]);
+    let mut with_86 = installed(Os::Windows);
+    let mut newer = with_86.iter().find(|r| r.runtime == "php").unwrap().clone();
+    newer.version = "8.6.0".to_owned();
+    with_86.push(newer.clone());
+    let resolve_with = |report: &DetectionReport, installed: &[InstalledRuntime], by_hand| {
+        let mut prefs = ResolvePrefs::new(Os::Windows);
+        prefs.php_override = by_hand;
+        resolve(report, installed, &catalogs(Os::Windows), &data(), &prefs)
+    };
+
+    let result = resolve_with(&laravel, &with_86, None);
+    assert_eq!(version(&result.php), "8.3.14", "not the installed 8.6.0");
+    // With only 8.6 installed, a supported PHP is offered for install rather than 8.6 used quietly.
+    let only_86 = resolve_with(&laravel, std::slice::from_ref(&newer), None);
+    assert_eq!(version(&only_86.php), "8.5.12 (install)");
+    // What the user chose by hand stands, and a project without Laravel takes the newest that fits.
+    let by_hand = resolve_with(&laravel, &with_86, Some("8.6".to_owned()));
+    assert_eq!(version(&by_hand.php), "8.6.0");
+    assert_eq!(
+        version(&resolve_with(&php("^8.2"), &with_86, None).php),
+        "8.6.0"
+    );
+}

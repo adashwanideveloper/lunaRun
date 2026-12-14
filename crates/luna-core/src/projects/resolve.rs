@@ -7,8 +7,8 @@ use super::data::DetectionData;
 use super::detect::version_pin;
 use super::{
     Basis, Binding, BindingMode, DatabaseSuggestion, DbEngine, DbNote, DetectionReport,
-    ExtensionStatus, IssueCode, Recommendation, Requirement, Resolution, ResolutionIssue,
-    RuntimeResolution, Selector, SourceKind,
+    ExtensionStatus, FrameworkKind, IssueCode, Recommendation, Requirement, Resolution,
+    ResolutionIssue, RuntimeResolution, Selector, SourceKind,
 };
 use crate::constraints::VersionReq;
 use crate::diagnostics::Os;
@@ -209,6 +209,28 @@ fn target_line(
     }
 }
 
+/// The PHP a framework supports, for installed and installable versions together, like [`target_line`]: a project that
+/// allows `^8.2` but runs Laravel 12 is offered an 8.5 rather than run on an 8.6 that Laravel answers with an error
+/// page. A preference: when nothing supported fits the requirement, nothing changes.
+fn prefer_supported(
+    installed: Vec<Candidate>,
+    available: Vec<Candidate>,
+    supported: Option<&VersionReq>,
+) -> (Vec<Candidate>, Vec<Candidate>) {
+    let Some(supported) = supported else {
+        return (installed, available);
+    };
+    let fits = |c: &Candidate| supported.matches(&c.version);
+    if installed.iter().chain(available.iter()).any(fits) {
+        (
+            installed.into_iter().filter(fits).collect(),
+            available.into_iter().filter(fits).collect(),
+        )
+    } else {
+        (installed, available)
+    }
+}
+
 fn recommendation(candidate: &Candidate, exact: bool) -> Recommendation {
     Recommendation {
         version: candidate.version.as_str().to_owned(),
@@ -269,6 +291,7 @@ fn resolve_runtime(
     requirement: Option<&Requirement>,
     override_text: Option<&str>,
     default_line: Option<&str>,
+    supported: Option<&VersionReq>,
 ) -> RuntimeResolution {
     let World {
         installed,
@@ -318,6 +341,10 @@ fn resolve_runtime(
         }
         (_, Some(line)) => (installed_c, available_c) = target_line(installed_c, available_c, line),
         (_, None) => {}
+    }
+    // What the user chose or pinned stands as it is.
+    if !matches!(spec.basis, Basis::Manual | Basis::Pinned) {
+        (installed_c, available_c) = prefer_supported(installed_c, available_c, supported);
     }
 
     // Installed first (the newest on a line that is still supported), else what could be installed.
@@ -476,12 +503,21 @@ pub fn resolve(
         data,
         os: prefs.os,
     };
+    let laravel = report
+        .framework
+        .as_ref()
+        .filter(|f| f.kind == FrameworkKind::Laravel)
+        .and_then(|f| {
+            let version = f.version.as_deref().and_then(RuntimeVersion::parse);
+            data.laravel_php(version.as_ref())
+        });
     let php = resolve_runtime(
         &world,
         "php",
         report.php.as_ref(),
         prefs.php_override.as_deref(),
         prefs.default_php_line.as_deref(),
+        laravel,
     );
     let node = (report.node.is_some() || prefs.node_override.is_some()).then(|| {
         resolve_runtime(
@@ -490,6 +526,7 @@ pub fn resolve(
             report.node.as_ref(),
             prefs.node_override.as_deref(),
             prefs.default_node_line.as_deref(),
+            None,
         )
     });
     let extensions = report

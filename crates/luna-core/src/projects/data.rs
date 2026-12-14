@@ -9,6 +9,7 @@ use serde::Deserialize;
 use super::Availability;
 use crate::constraints::{VersionReq, parse_composer};
 use crate::error::{LunaError, Result};
+use crate::registry::RuntimeVersion;
 
 const LARAVEL_PHP: &str = include_str!("../../data/laravel-php.json");
 const PHP_EXTENSIONS: &str = include_str!("../../data/php-extensions.json");
@@ -165,6 +166,20 @@ impl DetectionData {
             laravel_baseline: extensions.laravel_baseline,
             node_lts,
         })
+    }
+
+    /// The PHP versions the given Laravel supports, from the table. `None` for a `framework` version the table does not
+    /// know (a newer Laravel). With no version: what the newest Laravel of the table supports.
+    #[must_use]
+    pub fn laravel_php(&self, framework: Option<&RuntimeVersion>) -> Option<&VersionReq> {
+        match framework {
+            Some(version) => self
+                .laravel
+                .iter()
+                .find(|row| row.framework.matches(version)),
+            None => self.laravel.last(),
+        }
+        .map(|row| &row.php)
     }
 
     /// The major numbers of the long-term-support Node lines in the table, newest first.

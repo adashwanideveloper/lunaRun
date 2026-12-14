@@ -67,7 +67,11 @@ fn the_pack_is_the_newest_supported_php_caddy_composer_node_lts_and_mysql_8_4() 
             .version
             .clone()
     };
-    assert_eq!(Some(version("php")), first(&catalog, "php", |_| true));
+    // Not simply the newest PHP: the newest the current Laravel supports.
+    let laravel = data.laravel_php(None).unwrap();
+    let supported = |v: &str| laravel.matches(&RuntimeVersion::parse(v).unwrap());
+    assert!(supported(&version("php")), "{}", version("php"));
+    assert_eq!(Some(version("php")), first(&catalog, "php", supported));
     assert_eq!(
         Some(version("composer")),
         first(&catalog, "composer", |_| true)
