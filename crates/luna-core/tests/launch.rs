@@ -18,10 +18,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use luna_core::diagnostics::{Arch, Os};
 use luna_core::jobs::{JobManager, JobOptions, JobState};
-use luna_core::launch::{ProjectAction, ProjectLauncher, job_key};
+use luna_core::launch::{AdminRequest, ProjectAction, ProjectLauncher, job_key};
 use luna_core::projects::{DetectionData, Project, ProjectStore, Surroundings};
 use luna_core::registry::RegistryHolder;
-use luna_core::runtimes::{InstallReceipt, php_config_paths};
+use luna_core::runtimes::{Fetcher, InstallReceipt, php_config_paths};
 use luna_core::services::{
     PortAllocator, PortRanges, ServiceController, ServiceState, StartPlan, Supervisor, pool_id,
 };
@@ -812,4 +812,120 @@ async fn the_database_status_and_create_refuse_what_cannot_be_done_and_say_why()
         rig.launcher.database_create("nope").unwrap_err().code,
         ErrorCode::NotFound
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// phpMyAdmin (D-050)
+// ---------------------------------------------------------------------------------------------
+
+/// A stand-in for the download: a zip shaped like phpMyAdmin's, put where a verified download would be. It counts how
+/// often it is asked.
+fn fake_archive(rig: &Rig, fetched: Arc<std::sync::atomic::AtomicUsize>) -> Fetcher {
+    let home = rig.bench.home.clone();
+    Arc::new(move |request| {
+        fetched.fetch_add(1, Ordering::SeqCst);
+        let path = home.downloads_dir().join(&request.file_name);
+        fs::create_dir_all(home.downloads_dir()).unwrap();
+        let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        let stored = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zip.start_file("phpMyAdmin-5.2.3-all-languages/index.php", stored)
+            .unwrap();
+        std::io::Write::write_all(&mut zip, b"<?php // phpMyAdmin").unwrap();
+        zip.finish().unwrap();
+        Box::pin(async move { Ok(path) })
+    })
+}
+
+async fn open_admin(
+    rig: &Rig,
+    fetch: &Fetcher,
+    request: &AdminRequest,
+) -> luna_core::Result<String> {
+    rig.launcher
+        .open_admin(request, fetch, &CancellationToken::new(), |_, _, _| {})
+        .await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn phpmyadmin_is_installed_once_served_beside_the_projects_and_outlives_a_stopped_project() {
+    let rig = rig("launch-admin", Os::Windows);
+    let fetched = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let fetch = fake_archive(&rig, Arc::clone(&fetched));
+
+    // Without a database server there is nothing to manage, and nothing is downloaded.
+    let err = open_admin(&rig, &fetch, &AdminRequest::default())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::NotFound);
+    assert_eq!(err.details.unwrap()["reason"], "database");
+    assert_eq!(fetched.load(Ordering::SeqCst), 0);
+
+    // A newer PHP than the tried ones is installed too: phpMyAdmin takes the tried one.
+    install(&rig.bench.home, "php", "8.3.14");
+    install(&rig.bench.home, "php", "8.6.0");
+    install(&rig.bench.home, "caddy", "2.11.7");
+    let shop = rig.project("shop", Some(ENV_MYSQL));
+    rig.install_database_for(&shop);
+    let database = rig.entry(&shop).database_service.unwrap();
+    rig.start(&shop.id).await.unwrap();
+
+    let request = AdminRequest {
+        service: Some(database.clone()),
+        database: Some("shop".to_owned()),
+    };
+    let address = open_admin(&rig, &fetch, &request).await.unwrap();
+
+    let port = rig
+        .ports
+        .assignment("tool@phpmyadmin")
+        .unwrap()
+        .unwrap()
+        .port;
+    assert_eq!(
+        address,
+        format!("http://127.0.0.1:{port}/index.php?route=/database/structure&server=1&db=shop")
+    );
+    let dir = rig
+        .bench
+        .home
+        .root()
+        .join("tools")
+        .join("phpmyadmin")
+        .join("5.2.3");
+    let config = fs::read_to_string(dir.join("config.inc.php")).unwrap();
+    let database_port = rig.ports.assignment(&database).unwrap().unwrap().port;
+    assert!(
+        config.contains(&format!("'port' => '{database_port}',")),
+        "{config}"
+    );
+    let caddyfile = rig.caddyfile();
+    assert!(
+        caddyfile.contains(&format!("http://127.0.0.1:{port}")),
+        "{caddyfile}"
+    );
+    assert!(caddyfile.contains("tools/phpmyadmin/5.2.3"), "{caddyfile}");
+    assert_eq!(rig.sites.tool_php().as_deref(), Some("8.3.14"));
+
+    // Stopping the project leaves what phpMyAdmin uses: the web server, its PHP and the database.
+    rig.launcher.stop(&shop.id).await.unwrap();
+    assert_eq!(rig.state("caddy"), Some(ServiceState::Running));
+    assert!(rig.pool_up());
+    assert_eq!(rig.state(&database), Some(ServiceState::Running));
+    assert!(
+        rig.caddyfile()
+            .contains(&format!("http://127.0.0.1:{port}"))
+    );
+
+    // Asked again: the same address, nothing downloaded twice; a name that could break the address is left out.
+    let odd = AdminRequest {
+        service: None,
+        database: Some("a&server=2".to_owned()),
+    };
+    assert_eq!(
+        open_admin(&rig, &fetch, &odd).await.unwrap(),
+        format!("http://127.0.0.1:{port}/index.php?server=1")
+    );
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+    rig.stop_everything().await;
 }

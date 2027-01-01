@@ -130,6 +130,7 @@ pub fn run() {
             commands::project_env_port_apply,
             commands::project_database_status,
             commands::project_database_create,
+            commands::database_admin_open,
             commands::onboarding_get,
             commands::onboarding_complete,
             commands::onboarding_check_home,

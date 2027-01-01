@@ -6,8 +6,9 @@
 
 use luna_core::dbadmin::{DatabaseCreated, DatabaseStatus};
 use luna_core::diagnostics::{self, AppInfo, Arch, Os};
+use luna_core::download::{DownloadOptions, Downloader};
 use luna_core::jobs::{JobInfo, JobManager, StartedJob};
-use luna_core::launch::{DatabaseSettings, ProjectAction, ProjectLauncher};
+use luna_core::launch::{AdminRequest, DatabaseSettings, OpenUrl, ProjectAction, ProjectLauncher};
 use luna_core::onboarding::{self, HomeChoice, OnboardingView};
 use luna_core::opener::{self, OpenTarget};
 use luna_core::projects::envfix::{EnvFixApplied, PortChange};
@@ -17,7 +18,8 @@ use luna_core::projects::{
 use luna_core::registry::{CalDate, RegistryHolder, RegistryStatus, RuntimesAvailable};
 use luna_core::report::{self, DiagnosticsView};
 use luna_core::runtimes::{
-    InstalledView, Installer, UninstallOptions, Uninstaller, UsageReport, list_installed,
+    InstalledView, Installer, UninstallOptions, Uninstaller, UsageReport, downloader_fetcher,
+    list_installed,
 };
 use luna_core::services::{
     Leftover, PortAllocator, ServiceAction, ServiceController, ServiceLogs, ServiceRow, Supervisor,
@@ -403,6 +405,30 @@ pub fn open_project(
         std::path::Path::new(&project.path),
     )?;
     opener::spawn(&command)
+}
+
+/// Open phpMyAdmin for lunaRun's databases in the browser, as the background job `tool:phpmyadmin`: it is downloaded
+/// (verified) the first time, and the database, a PHP and the web server are started when they are not running. The page
+/// may only name a database service and a database; the address is lunaRun's.
+#[tauri::command]
+pub fn database_admin_open(
+    service: Option<String>,
+    database: Option<String>,
+    home: State<'_, LunaHome>,
+    launcher: State<'_, ProjectLauncher>,
+    jobs: State<'_, JobManager>,
+) -> Result<StartedJob, LunaError> {
+    let home = home.inner().clone();
+    let fetch = downloader_fetcher(home.clone(), Downloader::new(DownloadOptions::default())?);
+    let folder = home.root().to_path_buf();
+    let open: OpenUrl = Arc::new(move |address| {
+        opener::spawn(&opener::command_here(
+            OpenTarget::Browser,
+            Some(address),
+            &folder,
+        )?)
+    });
+    Ok(launcher.run_open_admin(&jobs, AdminRequest { service, database }, fetch, open))
 }
 
 /// How to connect to the database lunaRun runs for a project (`root`, no password, the port lunaRun gave it), or

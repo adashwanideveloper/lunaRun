@@ -125,6 +125,18 @@ export const en = {
   common: {
     retry: "Try again",
   },
+  admin: {
+    button: "phpMyAdmin",
+    open: "Open phpMyAdmin",
+    openLabel: "Open phpMyAdmin for {{name}}",
+    opening: "Opening phpMyAdmin",
+    cancel: "Cancel",
+    dismiss: "Dismiss",
+    failed: "phpMyAdmin could not be opened",
+    needsDatabase: "Install MySQL or MariaDB on the Runtimes page first.",
+    needsPhp: "Install PHP on the Runtimes page first.",
+    needsCaddy: "Install Caddy, the web server, on the Runtimes page first.",
+  },
   // One entry per ErrorCode (src/bindings/ErrorCode.ts). Type-checked: a missing code fails the build.
   errors: {
     NOT_FOUND: "Not found",

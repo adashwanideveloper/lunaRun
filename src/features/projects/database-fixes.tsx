@@ -132,7 +132,11 @@ function PortFix({ projectId }: { projectId: string }) {
   }
   const change = query.data;
   const applyError = apply.isError ? errorOf(apply.error) : null;
-  if (!change && !applyError) return null;
+  // The file changed under the preview and nothing needs fixing any more (the user set the port by hand): the
+  // refusal has nothing left to say.
+  const settled =
+    !change && applyError?.code === "ENV_CHANGED" && reasonOf(applyError) === "changed";
+  if (!change && (!applyError || settled)) return null;
 
   return (
     <div className="space-y-2">

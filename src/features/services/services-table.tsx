@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { JobInfo } from "@/bindings/JobInfo";
 import type { ServiceRow } from "@/bindings/ServiceRow";
 import { Progress } from "@/components/ui/progress";
+import { DatabaseAdminButton } from "@/features/database-admin/database-admin";
+import type { DatabaseAdmin } from "@/features/database-admin/use-database-admin";
 import {
   Table,
   TableBody,
@@ -61,6 +63,8 @@ interface ServicesTableProps {
   onStop: (id: string) => void;
   onRestart: (id: string) => void;
   onCancel: (jobId: string) => void;
+  /** phpMyAdmin, offered on every database row. */
+  admin: DatabaseAdmin;
   /** The row whose log panel is open, if any. */
   logsFor: string | null;
   onLogs: (id: string) => void;
@@ -74,6 +78,7 @@ export function ServicesTable({
   onStop,
   onRestart,
   onCancel,
+  admin,
   logsFor,
   onLogs,
 }: ServicesTableProps) {
@@ -136,6 +141,15 @@ export function ServicesTable({
               </TableCell>
               <TableCell className="align-top">
                 <div className="flex justify-end gap-2">
+                  {row.kind === "database" && (
+                    <DatabaseAdminButton
+                      admin={admin}
+                      service={row.id}
+                      database={null}
+                      name={serviceName(row)}
+                      label={t("admin.button")}
+                    />
+                  )}
                   <ServiceActions
                     row={row}
                     name={serviceName(row)}

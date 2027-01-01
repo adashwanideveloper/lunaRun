@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useErrorCategory } from "@/lib/errors";
+import { DatabaseAdminStatus } from "@/features/database-admin/database-admin";
+import { useDatabaseAdmin } from "@/features/database-admin/use-database-admin";
 import { useCancelJob, useJobs } from "@/features/jobs/use-jobs";
 import { serviceName } from "./service-format";
 import { ServiceLogPanel } from "./service-log-panel";
@@ -134,6 +136,7 @@ function LeftoversNotice({
 
 export function ServicesPage() {
   const { t } = useTranslation();
+  const admin = useDatabaseAdmin();
   const services = useServices();
   const leftovers = useLeftovers();
   const jobs = useJobs();
@@ -213,9 +216,11 @@ export function ServicesPage() {
             />
           ) : (
             <>
+              <DatabaseAdminStatus admin={admin} />
               <Card>
                 <CardContent>
                   <ServicesTable
+                    admin={admin}
                     rows={rows}
                     jobs={actions.latest}
                     pending={actions.pending}

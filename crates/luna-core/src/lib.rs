@@ -12,6 +12,7 @@ pub mod launch;
 pub mod onboarding;
 pub mod opener;
 pub mod paths;
+pub mod phpmyadmin;
 pub mod projects;
 pub mod registry;
 pub mod report;

@@ -169,6 +169,12 @@ export const ipc = {
     call<EnvFixApplied>("project_env_port_apply", { id, change }),
   /** Whether the database the `.env` names exists on the server lunaRun runs (asks it only while it runs). */
   projectDatabaseStatus: (id: string) => call<DatabaseStatus>("project_database_status", { id }),
+  /**
+   * Open phpMyAdmin for lunaRun's databases (job `tool:phpmyadmin`): downloaded the first time, and what it needs is
+   * started. `service` is a database service (`mysql@8.4`), `database` a database to go straight to; both optional.
+   */
+  databaseAdminOpen: (service: string | null, database: string | null) =>
+    call<StartedJob>("database_admin_open", { service, database }),
   /** Create the database the `.env` names (`DATABASE_NOT_RUNNING` while the server is down); nothing changes if it exists. */
   projectDatabaseCreate: (id: string) => call<DatabaseCreated>("project_database_create", { id }),
   /** What the first-run wizard shows: whether it is the first run, the data folder, the checks and the starter pack. */

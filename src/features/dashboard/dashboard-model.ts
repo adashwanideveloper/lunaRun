@@ -91,6 +91,7 @@ export function currentProblems(
 /** Where a failed task is fixed: the project's page, the Services page, or the Runtimes page (installs). */
 export function jobPage(job: JobInfo): string {
   if (job.key.startsWith("project:")) return `/projects/${job.key.slice("project:".length)}`;
-  if (job.key.startsWith("service:")) return "/services";
+  // phpMyAdmin (`tool:`) is opened from a database, on the Services page.
+  if (job.key.startsWith("service:") || job.key.startsWith("tool:")) return "/services";
   return "/runtimes";
 }

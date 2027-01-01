@@ -128,6 +128,7 @@ Do **not** copy UI, names, assets or code from these products.
 | FR-SV-10 | A new DB data dir is initialised automatically on first start (root user, empty password — local dev only, clearly shown in the UI). | 1 |
 | FR-SV-11 | The app SHOULD supervise per-project workers (`php artisan queue:work`, `schedule:work`, `npm run dev`) as services. | 3 |
 | FR-SV-12 | Services MAY auto-start on app launch (per project setting). | 2 |
+| FR-SV-13 | A database lunaRun runs can be opened in **phpMyAdmin** in one click: downloaded on first use (verified), served on this computer only, signed in (added on the owner's request, D-050). | 1 |
 
 ### 7.3 Projects and detection (core feature)
 

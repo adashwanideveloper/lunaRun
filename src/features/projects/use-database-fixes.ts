@@ -31,10 +31,11 @@ export function useApplyEnvPort(projectId: string) {
 }
 
 /** Whether the database the `.env` names is there. */
-export function useDatabaseStatus(projectId: string) {
+export function useDatabaseStatus(projectId: string, enabled = true) {
   return useQuery({
     queryKey: statusKey(projectId),
     queryFn: () => ipc.projectDatabaseStatus(projectId),
+    enabled,
     staleTime: 0,
   });
 }

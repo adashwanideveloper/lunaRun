@@ -73,6 +73,9 @@ All versions and their change notes are on the [Releases page](https://github.co
    needs and offers to install what is missing.
 4. Press **Start**, then **Open in browser**. The address looks like `http://127.0.0.1:8101`.
 
+**Your database.** lunaRun runs its own MySQL, separate from XAMPP's, and it starts empty. **Open phpMyAdmin** on the
+project (or on the Services page) to create and import databases; export from XAMPP's phpMyAdmin and import here.
+
 **Starting a new app instead?** Add an empty folder as a project, press **Open terminal** (a shell with lunaRun's `php`,
 `composer` and `node` first on the `PATH`), run `composer create-project laravel/laravel .`, then press **Re-scan**.
 

@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DatabaseAdminButton, DatabaseAdminStatus } from "@/features/database-admin/database-admin";
+import { useDatabaseAdmin } from "@/features/database-admin/use-database-admin";
 import { useJobProgressText } from "@/features/jobs/job-progress";
 import { useErrorCategory } from "@/lib/errors";
 import { IpcError, toLunaError } from "@/lib/ipc";
@@ -36,6 +38,7 @@ import {
   useProjectRun,
   type Shown,
 } from "./use-project-run";
+import { useDatabaseStatus } from "./use-database-fixes";
 
 const LOOK = {
   running: { icon: CircleCheck, variant: "success" },
@@ -159,6 +162,10 @@ export function RunCard({ project, entry, loading }: RunCardProps) {
   const run = useProjectRun(project.id);
   const open = useOpenProject();
   const database = useProjectDatabase(project.id).data;
+  const admin = useDatabaseAdmin();
+  // phpMyAdmin goes straight to the project's database only when it is there; else to the server.
+  const databaseExists =
+    useDatabaseStatus(project.id, Boolean(database?.database)).data === "exists";
   const progress = useJobProgressText();
   const [openProblem, setOpenProblem] = useState<LunaError | null>(null);
   const categoryOf = useErrorCategory();
@@ -331,6 +338,15 @@ export function RunCard({ project, entry, loading }: RunCardProps) {
               {t("projects.run.actions.terminal")}
             </Button>
             {database && (
+              <DatabaseAdminButton
+                admin={admin}
+                service={database.service}
+                database={databaseExists ? database.database : null}
+                name={database.service}
+                label={t("admin.open")}
+              />
+            )}
+            {database && (
               <CopyButton
                 text={databaseEnv(database)}
                 label={t("projects.run.actions.database")}
@@ -340,6 +356,7 @@ export function RunCard({ project, entry, loading }: RunCardProps) {
               />
             )}
           </div>
+          <DatabaseAdminStatus admin={admin} />
           {database && (
             <p className="text-[13px] text-muted-foreground">
               {t("projects.run.actions.databaseHint", { port: database.port })}

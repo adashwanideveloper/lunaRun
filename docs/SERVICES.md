@@ -219,6 +219,14 @@ name with braces (Caddy's placeholders) is refused.
 trusted once via `caddy trust` with elevation), plus hosts-file entries managed between
 `# BEGIN lunaRun` / `# END lunaRun` markers.
 
+### phpMyAdmin (FR-SV-13, D-050)
+
+Not shipped with lunaRun: the release pinned in `crates/luna-core/data/phpmyadmin.json` is downloaded on first use,
+checked against its SHA-256 and unpacked into `LUNA_HOME/tools/phpmyadmin/<version>`. It is one more Caddy site
+(`http://127.0.0.1:<port>`, port key `tool@phpmyadmin`) on the newest installed PHP below 8.6, with a generated
+`config.inc.php`: every installed MySQL and MariaDB, `root`, no password, nothing sent anywhere. While it is served,
+stopping a project leaves Caddy, its PHP and the databases running.
+
 ## 5. Terminal with project environment (FR-PJ-08)
 
 Build the env for the project:

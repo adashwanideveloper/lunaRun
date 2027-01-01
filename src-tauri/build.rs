@@ -35,6 +35,7 @@ const COMMANDS: &[&str] = &[
     "project_env_port_apply",
     "project_database_status",
     "project_database_create",
+    "database_admin_open",
     "onboarding_get",
     "onboarding_complete",
     "onboarding_check_home",

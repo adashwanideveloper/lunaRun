@@ -49,6 +49,14 @@ export function useJobs() {
   return query;
 }
 
+/**
+ * The same list without listening for events: for a second reader on a page that already follows the jobs with
+ * [`useJobs`] (two listeners would ask the backend twice for every event).
+ */
+export function useJobList() {
+  return useQuery({ queryKey: JOBS_KEY, queryFn: ipc.jobsList });
+}
+
 export function useCancelJob() {
   const queryClient = useQueryClient();
   return useMutation({

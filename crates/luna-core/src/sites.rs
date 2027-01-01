@@ -147,6 +147,8 @@ pub struct SiteManager {
     /// The ids of the projects the user started in this session. Not stored: the services stop with lunaRun (D-029),
     /// so nothing is served after a restart until the user starts a project again (D-039).
     started: Arc<Mutex<HashSet<String>>>,
+    /// The site of a tool lunaRun serves in this session (phpMyAdmin) and the PHP it runs on.
+    tool: Arc<Mutex<Option<(Site, String)>>>,
 }
 
 /// `Shop (café)` and id `4b1e0c…` become `shop-caf-4b1e0c`: ASCII letters, digits and `-`, unique by the id.
@@ -199,6 +201,7 @@ impl SiteManager {
             supervisor,
             os,
             hook: None,
+            tool: Arc::default(),
             applied: Arc::new(Mutex::new(None)),
             problem: Arc::new(Mutex::new(None)),
             gate: Arc::new(tokio::sync::Mutex::new(())),
@@ -268,6 +271,20 @@ impl SiteManager {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .contains(project_id)
+    }
+
+    /// Serve a tool beside the projects (`None`: no longer), with the PHP `version` its site runs on.
+    pub fn set_tool(&self, tool: Option<(Site, String)>) {
+        *self.tool.lock().unwrap_or_else(PoisonError::into_inner) = tool;
+    }
+
+    /// The PHP version the served tool runs on, when one is served: its pool, Caddy and the databases stay up.
+    pub fn tool_php(&self) -> Option<String> {
+        self.tool
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(|(_, version)| version.clone())
     }
 
     /// The site of every project. Reads each project folder (read-only) and asks the allocator for ports: the first
@@ -356,6 +373,15 @@ impl SiteManager {
             }
             sites.push(site);
             entries.push(entry);
+        }
+        // After the projects' sites, so that "Caddy is ready" still means the first project's site answers.
+        if let Some((site, _)) = self
+            .tool
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            served.push(site.clone());
         }
         Ok(SitePlan {
             entries,

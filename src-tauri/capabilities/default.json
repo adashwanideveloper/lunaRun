@@ -40,6 +40,7 @@
     "allow-project-env-port-apply",
     "allow-project-database-status",
     "allow-project-database-create",
+    "allow-database-admin-open",
     "allow-onboarding-get",
     "allow-onboarding-complete",
     "allow-onboarding-check-home",

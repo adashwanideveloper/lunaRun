@@ -26,7 +26,7 @@ use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
 
-use super::catalog::{ServiceKind, source_of};
+use super::catalog::{ServiceKind, ServiceRow, list_services, source_of};
 use super::databases::DatabaseDefinition;
 use super::logs::LogLine;
 use super::php::{PhpDefinition, pool_id, pool_kind, pool_members, pool_size};
@@ -280,6 +280,25 @@ impl ServiceController {
     ///
     /// # Errors
     /// `NOT_FOUND` for an id that is not a service of this system.
+    /// The data folder.
+    pub fn home(&self) -> &LunaHome {
+        &self.home
+    }
+
+    /// Every service lunaRun can run from what is installed, with its state (what the Services page lists).
+    ///
+    /// # Errors
+    /// I/O and state-file errors.
+    pub fn rows(&self) -> Result<Vec<ServiceRow>> {
+        list_services(
+            &self.ports,
+            &self.supervisor,
+            &self.home,
+            &list_installed(&self.home)?,
+            self.os,
+        )
+    }
+
     pub fn is_running(&self, id: &str) -> Result<bool> {
         let members = self.members(id)?;
         Ok(!members.is_empty()

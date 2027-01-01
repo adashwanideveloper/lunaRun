@@ -144,7 +144,7 @@ Goal: an empty app that builds, tests and **releases installers for all 3 OSes f
 - [ ] Workers: queue / schedule / vite as supervised services (FR-SV-11)
 - [ ] New Laravel project wizard (FR-PJ-12)
 - [ ] Nginx / Apache per site (FR-ST-06)
-- [ ] Adminer one-click DB UI
+- [x] One-click database UI (FR-SV-13): phpMyAdmin, brought forward into the MVP on the owner's request (D-050)
 - [ ] Bring-your-own runtimes (FR-RT-11); import from XAMPP/Laragon/Herd
 - [ ] Move LUNA_HOME
 - [ ] More stacks (plugin-style adapters)

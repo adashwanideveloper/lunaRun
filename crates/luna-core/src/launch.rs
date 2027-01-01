@@ -25,14 +25,76 @@ use crate::dbadmin::{self, DatabaseCreated, DatabaseStatus};
 use crate::diagnostics::Os;
 use crate::error::{ErrorCode, LunaError, Result};
 use crate::jobs::{JobContext, JobManager, StartedJob};
+use crate::phpmyadmin;
 use crate::projects::ProjectStore;
 use crate::projects::envfix::{self, EnvFixApplied, PortChange};
-use crate::services::{PortAllocator, PortPurpose, ServiceController, job_phase, pool_id};
+use crate::registry::RuntimeVersion;
+use crate::runtimes::{Fetcher, InstalledRuntime, list_installed};
+use crate::services::{
+    PortAllocator, PortPurpose, ServiceController, ServiceKind, ServiceRow, ServiceState, Site,
+    job_phase, pool_id, pool_ports, web_server_runtime,
+};
 use crate::sites::{SiteEntry, SiteManager, SiteState};
 
 /// The key of a project's start or stop job: `project:<id>`.
 pub fn job_key(project_id: &str) -> String {
     format!("project:{project_id}")
+}
+
+/// The key of the job that opens phpMyAdmin.
+pub const ADMIN_JOB_KEY: &str = "tool:phpmyadmin";
+
+/// Opens an address in the browser (the app's; a test records it).
+pub type OpenUrl = Arc<dyn Fn(&str) -> Result<()> + Send + Sync>;
+
+/// What to show in phpMyAdmin.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AdminRequest {
+    /// The database service, `mysql@8.4`. `None`: a running one, else the first installed.
+    pub service: Option<String>,
+    /// A database to go straight to.
+    pub database: Option<String>,
+}
+
+/// A PHP newer than this has not been tried with the pinned phpMyAdmin (5.2.3 runs without a warning on 8.5).
+const ADMIN_PHP_BELOW: (u64, u64) = (8, 6);
+
+fn missing(reason: &str, message: &str) -> LunaError {
+    LunaError::new(ErrorCode::NotFound, message.to_owned())
+        .with_details(json!({ "reason": reason }))
+}
+
+/// The installed PHP phpMyAdmin runs on: the newest one tried with it, else the newest there is.
+fn admin_php(installed: &[InstalledRuntime]) -> Option<String> {
+    let mut versions: Vec<RuntimeVersion> = installed
+        .iter()
+        .filter(|r| r.runtime == "php")
+        .filter_map(|r| RuntimeVersion::parse(&r.version))
+        .collect();
+    versions.sort();
+    let tried = |v: &&RuntimeVersion| {
+        let numbers = v.numbers();
+        (
+            numbers.first().copied().unwrap_or(0),
+            numbers.get(1).copied().unwrap_or(0),
+        ) < ADMIN_PHP_BELOW
+    };
+    versions
+        .iter()
+        .rev()
+        .find(tried)
+        .or_else(|| versions.last())
+        .map(|v| v.as_str().to_owned())
+}
+
+/// `MySQL 8.4`, `MariaDB 11.4`: how phpMyAdmin's list names a server.
+fn server_name(row: &ServiceRow) -> String {
+    let product = if row.runtime == "mariadb" {
+        "MariaDB"
+    } else {
+        "MySQL"
+    };
+    format!("{product} {}", row.line.as_deref().unwrap_or(&row.version))
 }
 
 /// Start or stop.
@@ -267,8 +329,10 @@ impl ProjectLauncher {
             }
         };
 
+        // While phpMyAdmin is served, what it uses stays up: Caddy, its PHP pool and the databases (D-050).
+        let tool = self.sites.tool_php();
         // Caddy first: this project is no longer served, whatever else happens.
-        if others.is_empty() && self.owns("caddy") {
+        if others.is_empty() && tool.is_none() && self.owns("caddy") {
             note(self.controller.stop("caddy").await);
             self.disown("caddy");
         } else {
@@ -276,24 +340,155 @@ impl ProjectLauncher {
         }
         if let Some(version) = &entry.php_version {
             let pool = pool_id(self.os, version);
-            let needed = others
-                .iter()
-                .any(|other| other.php_version.as_ref() == Some(version));
+            let needed = tool.as_ref() == Some(version)
+                || others
+                    .iter()
+                    .any(|other| other.php_version.as_ref() == Some(version));
             if self.owns(&pool) && !needed {
                 note(self.controller.stop(&pool).await);
                 self.disown(&pool);
             }
         }
         if let Some(database) = &entry.database_service {
-            let needed = others
-                .iter()
-                .any(|other| other.database_service.as_ref() == Some(database));
+            let needed = tool.is_some()
+                || others
+                    .iter()
+                    .any(|other| other.database_service.as_ref() == Some(database));
             if self.owns(database) && !needed {
                 note(self.controller.stop(database).await);
                 self.disown(database);
             }
         }
         first_error.map_or(Ok(()), Err)
+    }
+
+    /// Make phpMyAdmin answer for lunaRun's databases, and return the address to open (FR-SV-10, D-050). Installs it the
+    /// first time (`downloading`, `extracting`), starts the chosen database (`setup` on its first start), the PHP it runs on
+    /// and the web server, each only when it is not running.
+    ///
+    /// # Errors
+    /// `NOT_FOUND` with `details.reason` `database`, `php` or `caddy` when that runtime is not installed, and what the
+    /// download, the unpacking and the starts refuse with.
+    pub async fn open_admin(
+        &self,
+        request: &AdminRequest,
+        fetch: &Fetcher,
+        cancel: &CancellationToken,
+        on_progress: impl Fn(&str, u64, Option<u64>) + Send + Sync + Clone + 'static,
+    ) -> Result<String> {
+        let home = self.controller.home().clone();
+        let installed = list_installed(&home)?;
+        let rows: Vec<ServiceRow> = self
+            .controller
+            .rows()?
+            .into_iter()
+            .filter(|row| row.kind == ServiceKind::Database)
+            .collect();
+        let chosen = match &request.service {
+            Some(id) => rows.iter().position(|row| &row.id == id),
+            None => rows
+                .iter()
+                .position(|row| row.state == ServiceState::Running)
+                .or((!rows.is_empty()).then_some(0)),
+        }
+        .ok_or_else(|| {
+            missing(
+                "database",
+                "no database server is installed: install MySQL or MariaDB",
+            )
+        })?;
+        if web_server_runtime(&installed).is_none() {
+            return Err(missing("caddy", "the web server (Caddy) is not installed"));
+        }
+        let php = admin_php(&installed).ok_or_else(|| missing("php", "no PHP is installed"))?;
+
+        let release = phpmyadmin::bundled_release()?;
+        let dir = phpmyadmin::install(&home, &release, fetch, cancel, on_progress.clone()).await?;
+
+        let mut servers = Vec::new();
+        for row in &rows {
+            servers.push(phpmyadmin::Server {
+                name: server_name(row),
+                port: self.ports.assign(&row.id, PortPurpose::Database)?.port,
+            });
+        }
+        phpmyadmin::write_config(&home, &dir, &servers)?;
+        let port = self
+            .ports
+            .assign(phpmyadmin::PORT_KEY, PortPurpose::Site)?
+            .port;
+        let site = Site {
+            name: phpmyadmin::SITE_NAME.to_owned(),
+            port,
+            root: dir,
+            php_ports: pool_ports(&self.ports, self.os, &php)?,
+        };
+
+        let already = self.sites.tool_php();
+        self.sites.set_tool(Some((site, php.clone())));
+        let mut began = Vec::new();
+        let on_phase = {
+            let report = on_progress;
+            move |phase: &str| report(phase, 0, None)
+        };
+        let result = async {
+            self.ensure(&rows[chosen].id, cancel, &on_phase, &mut began)
+                .await?;
+            self.ensure(&pool_id(self.os, &php), cancel, &on_phase, &mut began)
+                .await?;
+            if self.controller.is_running("caddy")? {
+                self.sites.sync().await.map(|_| ())
+            } else {
+                self.ensure("caddy", cancel, &on_phase, &mut began).await
+            }
+        }
+        .await;
+        if let Err(err) = result {
+            // All or none, like a project: unless it was being served already.
+            if already.is_none() {
+                self.sites.set_tool(None);
+            }
+            for row in began.iter().rev() {
+                let _ = self.controller.stop(row).await;
+                self.disown(row);
+            }
+            let _ = self.sites.sync().await;
+            return Err(err);
+        }
+
+        let server = chosen + 1;
+        Ok(match &request.database {
+            Some(name) if dbadmin::is_valid_name(name) => format!(
+                "http://127.0.0.1:{port}/index.php?route=/database/structure&server={server}&db={name}"
+            ),
+            _ => format!("http://127.0.0.1:{port}/index.php?server={server}"),
+        })
+    }
+
+    /// [`open_admin`](Self::open_admin) as a background job (progress, Cancel), then the browser. Asking again while
+    /// it runs returns that job.
+    pub fn run_open_admin(
+        &self,
+        jobs: &JobManager,
+        request: AdminRequest,
+        fetch: Fetcher,
+        open: OpenUrl,
+    ) -> StartedJob {
+        let launcher = self.clone();
+        jobs.start(
+            ADMIN_JOB_KEY,
+            "Open phpMyAdmin",
+            move |ctx: JobContext| async move {
+                let cancel = ctx.cancel_token().clone();
+                let progress = ctx.clone();
+                let address = launcher
+                    .open_admin(&request, &fetch, &cancel, move |phase, done, total| {
+                        progress.progress(phase, done, total, None);
+                    })
+                    .await?;
+                open(&address)
+            },
+        )
     }
 
     /// Start or stop as a background job `project:<id>` (progress, Cancel). Asking again for the action that is

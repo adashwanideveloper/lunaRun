@@ -49,7 +49,7 @@ export function SiteFact({ view, failed, projectId }: SiteFactProps) {
         />
       </div>
       <p className="text-[13px] text-muted-foreground">{t(`projects.site.${web}`)}</p>
-      {entry.phpVersion && (
+      {entry.phpVersion && !entry.running && (
         <p className="text-[13px] text-muted-foreground">
           {t("projects.site.phpHint", { version: entry.phpVersion })}
         </p>
